@@ -127,4 +127,33 @@ public class AsciiStringInternerTest {
     //this is really just done to make sure java cannot tell that nothing is really being done
     assertTrue(length.sum() > 0);
   }
+
+  @Test
+  public void testCollidingHashes() throws Exception {
+    // "Aa" and "BB" have the same 31-based hash, so every concatenation of n blocks
+    // collides with the other 2^n - 1 ones and lands in the same ConcurrentHashMap bin.
+    final int blocks = 12;
+    final int count = 1 << blocks;
+    final AsciiStringInterner interner = new AsciiStringInterner();
+    final String[] values = new String[count];
+    final String[] interned = new String[count];
+    for (int i = 0; i < count; ++i) {
+      final StringBuilder sb = new StringBuilder(blocks * 2);
+      for (int b = 0; b < blocks; ++b) {
+        sb.append((i & (1 << b)) == 0 ? "Aa" : "BB");
+      }
+      values[i] = sb.toString();
+      final byte[] bytes = values[i].getBytes(StandardCharsets.US_ASCII);
+      interned[i] = interner.getString(bytes, 0, bytes.length, null);
+      assertEquals(values[i], interned[i]);
+    }
+    assertEquals(count, interner.cache.size());
+    for (int i = 0; i < count; ++i) {
+      final byte[] src = values[i].getBytes(StandardCharsets.US_ASCII);
+      final byte[] bytes = new byte[src.length + 7];
+      System.arraycopy(src, 0, bytes, 7, src.length);
+      assertSame(interned[i], interner.getString(bytes, 7, src.length, null));
+      assertSame(interned[i], interner.getStringIfPresent(bytes, 7, src.length, null));
+    }
+  }
 }
