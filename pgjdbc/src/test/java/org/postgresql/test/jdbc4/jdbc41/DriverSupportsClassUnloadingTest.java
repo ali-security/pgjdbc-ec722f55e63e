@@ -67,6 +67,16 @@ public class DriverSupportsClassUnloadingTest {
     System.clearProperty("pgjdbc.config.cleanup.thread.ttl");
   }
 
+  @AfterClass
+  public static void restoreDriverRegistration() throws SQLException {
+    // The tests run in a separate class loader, and LeakPreventor deregisters the driver loaded
+    // there. When these tests are the first to use DriverManager in the JVM, no driver would be
+    // left for the tests that run next, so make sure the application's driver is registered.
+    if (!Driver.isRegistered()) {
+      Driver.register();
+    }
+  }
+
   @Test
   @Leaks(dumpHeapOnError = true)
   public void driverUnloadsWhenConnectionLeaks() throws SQLException, InterruptedException {
